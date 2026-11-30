@@ -14,19 +14,20 @@ HBM4 (KV cache). Compiler lowers PyTorch models via LLVM 18.
 |        MASTER CLUSTER (CPU + accel + DMA)     |   |                |   |        SLAVE DEVICES          |
 |  +-----------------------------------------+  |   |                |   |  +-------------------------+  |
 |  | RISC-V + WSSA (matmul ext)              |  |   |                |   |  | SRAM 8 MB               |  |
-|  | 4x 32x32 attn + 1x 128x128 FFN (Linux)  |<--+-->|   NoC / AXI4   |<->|  | (prefetch/acts)         |  |
+|  | 4x 32x32 attn + 1x 128x128 FFN (Linux)  |--+-->|   NoC / AXI4   |<->|  | (prefetch/acts)         |  |
 |  +-----------------------------------------+  |   | (bidir master/ |   |  +-------------------------+  |
-|  +-----------------------------------------+  |   |  slave boundary)|   |  +-------------------------+  |
-|  | Prefetch DMA Engine (descriptor-driven)  |<==+==>|  (dedicated    |<->|  | HBF ctrl (UCIe)         |  |
-|  +-----------------------------------------+  |   |   DMA port)     |   |  | 1x Sandisk HBF Gen1     |  |
-|                                                |   |                |   |  | 512 GB, 1.6 TB/s        |  |
-|                                                |   |                |   |  +-------------------------+  |
-|                                                |   |                |   |  +-------------------------+  |
+|  | Local Fabric                            |  |   |  slave boundary)|   |  +-------------------------+  |
+|  +----+------------------------------------+  |   |                |   |  | HBF ctrl (UCIe)         |  |
+|       |  (config path)                      |   |                |   |  | 1x Sandisk HBF Gen1     |  |
+|  +----v------------------------------------+  |   |                |   |  | 512 GB, 1.6 TB/s        |  |
+|  | Prefetch DMA Engine (descriptor-driven)  |--+-->|                |<->|  +-------------------------+  |
+|  +-----------------------------------------+  |   |                |   |  +-------------------------+  |
 |                                                |   |                |   |  | HBM4 ctrl               |  |
 |                                                |   |                |   |  | 4 stacks ~192 GB        |  |
 +-----------------------------------------------+   +----------------+   +-------------------------------+
    arrows are bidirectional (read + write)
-   CPU path: CPU+WSSA -> (fabric) -> NoC ; DMA path: DMA -> NoC (dedicated, no fabric sharing)
+   CPU path: CPU+WSSA -> Local Fabric -> NoC (config+control)
+   DMA paths: Local Fabric -> DMA (config/status) ; DMA -> NoC (bulk data, isolated from CPU path)
 ```
 
 ## 3. Key specs
@@ -61,7 +62,7 @@ HBM4 (KV cache). Compiler lowers PyTorch models via LLVM 18.
 - Weights streamed from HBF into WSSA tiles (weight-stationary per tile)
 - Activations/KV in HBM4; partial sums in SRAM
 - FlashAttention mandatory for O(seq^2) memory control
-- Prefetch DMA moves weight tiles HBF->SRAM (double-buffered) over a dedicated NoC port; CPU only issues descriptors
+- Prefetch DMA is configured by the CPU over the Local Fabric (bidir) and moves weight tiles HBF->SRAM over the NoC (bidir); CPU only issues descriptors
 - MoE: dense-first; routing hooks reserved
 
 ## 7. Subsystem specs

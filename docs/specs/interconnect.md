@@ -1,8 +1,9 @@
 # Interconnect Specification
 
 ## 1. Topology
-- Masters: CPU (via local fabric), Prefetch DMA (dedicated port). Slaves: SRAM, HBF ctrl, HBM4 ctrl.
-- Dedicated DMA port: separate physical NoC ingress for DMA so bulk prefetch cannot stall CPU control/activation traffic.
+- Masters: CPU (via local fabric), Prefetch DMA (config via fabric, data via NoC). Slaves: SRAM, HBF ctrl, HBM4 ctrl.
+- DMA config port: bidirectional path from Local Fabric (CPU programs descriptors / reads status).
+- DMA data port: bidirectional path to NoC for bulk HBF->SRAM transfers, isolated from CPU control/activation traffic.
 - Masters: CPU, Prefetch DMA. Slaves: SRAM, HBF ctrl, HBM4 ctrl.
 - AXI4 (64-bit/512-bit data) + NoC for tile-to-tile
 - Star/mesh hybrid: CPU-HBM-HBF on AXI; arrays on NoC

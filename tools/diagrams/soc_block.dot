@@ -14,13 +14,14 @@ digraph SocBlock {
     fontname="Helvetica-Bold";
 
     cpu [label="RISC-V + WSSA\n(matmul ext)\n4x 32x32 attn + 1x 128x128 FFN\n(Linux runtime)", fillcolor="#bbdefb", width=2.4];
-    dma [label="Prefetch DMA Engine\n(compiler-configured\ndescriptors)", fillcolor="#fff9c4", width=2.4];
+    dma [label="Prefetch DMA Engine\n(config via fabric,\ndata via NoC)", fillcolor="#fff9c4", width=2.4];
     fabric [label="Local Fabric", fillcolor="#e0e0e0", width=2.4, height=0.5];
 
     {rank=same; cpu; dma;}
     {rank=same; fabric;}
 
     cpu -> fabric;
+    fabric -> dma [dir=both, arrowtail=vee, arrowhead=vee];
   }
 
   noc [label="NoC / AXI4\n(master-slave boundary)", fillcolor="#d1d1d1", width=1.6, height=2.2];
@@ -34,7 +35,7 @@ digraph SocBlock {
     fontname="Helvetica-Bold";
 
     sram [label="SRAM 8 MB\n(prefetch / acts)", fillcolor="#ffe0b2", width=2.2];
-    hbf [label="HBF Ctrl (UCIe)\n1x Sandisk Gen1\n512 GB, 1.6 TB/s\n(simple read endpoint)", fillcolor="#ffe0b2", width=2.2];
+    hbf [label="HBF Ctrl (UCIe)\n1x Sandisk Gen1\n512 GB, 1.6 TB/s", fillcolor="#ffe0b2", width=2.2];
     hbm [label="HBM4 Ctrl\n4 stacks ~192 GB", fillcolor="#ffe0b2", width=2.2];
 
     {rank=same; sram;}
@@ -43,8 +44,10 @@ digraph SocBlock {
   }
 
   fabric -> noc [ltail=cluster_master, dir=both, arrowtail=vee, arrowhead=vee];
-  dma -> noc [dir=both, arrowtail=vee, arrowhead=vee, xlabel="dedicated DMA port", fontcolor="#5d4037"];
+  dma -> noc [dir=both, arrowtail=vee, arrowhead=vee];
   noc -> sram [dir=both, arrowtail=vee, arrowhead=vee];
   noc -> hbf [dir=both, arrowtail=vee, arrowhead=vee];
   noc -> hbm [dir=both, arrowtail=vee, arrowhead=vee];
 }
+EOF
+dot -Tpng -Gdpi=200 tools/diagrams/soc_block.dot -o docs/figures/soc_block.png && dot -Tpdf tools/diagrams/soc_block.dot -o docs/figures/soc_block.pdf && echo OK

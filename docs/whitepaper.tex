@@ -45,12 +45,13 @@ accelerator is a coprocessor, not an autonomous device, simplifying debugging an
 verification.
 \item \textbf{Open ecosystem.} RISC-V + LLVM + PyTorch are all open, enabling
 community contribution and auditability.
-\item \textbf{Prefetch DMA.} A separate descriptor-driven DMA engine moves weight tiles
-HBF$\rightarrow$SRAM, offloading the CPU, sustaining 1.6~TB/s and hiding HBF
-first-byte latency via double-buffering; the compiler emits descriptors.
-\item \textbf{Dedicated DMA path.} The DMA has its own physical NoC port, separate
-from the CPU path, so bulk weight prefetch cannot stall CPU control or activation
-traffic (no head-of-line blocking, sustained prefetch bandwidth).
+\item \textbf{Prefetch DMA.} A descriptor-driven DMA engine is configured by the CPU
+over the Local Fabric (bidirectional) and moves weight tiles HBF$\rightarrow$SRAM over the
+NoC, offloading the CPU, sustaining 1.6~TB/s and hiding HBF first-byte latency via
+double-buffering; the compiler emits descriptors. The DMA is not autonomous.
+\item \textbf{DMA data path.} The DMA sends bulk data over its own NoC path, separate
+from the CPU path, so weight prefetch cannot stall CPU control or activation traffic;
+configuration/status travels over the Local Fabric.
 \end{itemize}
 Trade-off: CVA6 is in-order and weak on auxiliary ops (softmax, layernorm, RoPE);
 we mitigate with RVV and plan a stronger core later. Heavy GEMMs run on the WSSA.
@@ -109,12 +110,11 @@ KV cache for 32K context / batch 4 / 70B $\approx$ 21.5~GB (FP8), fitting in 4 H
 stacks. Weights $\approx$ 35~GB (INT4) fit in one HBF stack.
 
 \subsection{Prefetch DMA}
-A dedicated DMA engine (NoC master) streams weight tiles HBF$\rightarrow$SRAM using
-compiler-emitted descriptors (source, destination, size, stride, double-buffer select).
-This keeps the CPU off the data path, sustains HBF bandwidth and hides first-byte
-latency. The HBF controller is a simple read endpoint with no redundant
-auto-prefetch. The DMA uses a dedicated NoC port (separate from the CPU path) so
-prefetch traffic cannot choke the CPU interface.
+A DMA engine streams weight tiles HBF$\rightarrow$SRAM using compiler-emitted descriptors
+(source, destination, size, stride, double-buffer select). It is configured by the CPU
+over the Local Fabric (bidirectional) and is not autonomous. Bulk data moves over a
+separate NoC path so prefetch traffic cannot choke the CPU interface. The HBF
+controller is a simple read endpoint with no redundant auto-prefetch.
 
 \section{Supported Workloads and Specifications}
 \begin{table}[h]
