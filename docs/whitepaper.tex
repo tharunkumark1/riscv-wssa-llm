@@ -1,0 +1,44 @@
+\documentclass[11pt]{article}
+\usepackage{geometry,graphicx,amsmath,booktabs,hyperref}
+\geometry{margin=1in}
+\title{Local LLM Inference SoC: RISC-V + Weight-Streaming Systolic Array + HBF + HBM4}
+\author{Architecture Exploration}
+\date{\today}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We propose an open SoC for fast local LLM inference. A RISC-V core (CVA6) gains a
+native \texttt{matmul} instruction and drives a weight-streaming systolic array
+(WSSA), fed by Sandisk High-Bandwidth Flash (weights) and HBM4 (KV cache).
+The compiler lowers PyTorch models via LLVM 18 with FlashAttention and INT4/FP8
+quantization.
+\end{abstract}
+
+\section{Motivation}
+LLM inference is memory-bound. HBF offers 8--16x HBM capacity at comparable
+read bandwidth, ideal for frozen weights; HBM4 serves the latency-sensitive KV
+cache.
+
+\section{Architecture}
+\begin{itemize}
+\item CPU: CVA6 (RV64GC) + RVV + \texttt{matmul} extension, runs Linux.
+\item Accelerator: 4$\times$32$\times$32 attention arrays (4096 MACs) + 1$\times$128$\times$128 FFN array (16384 MACs); $\sim$41 TFLOPS FP8 @1GHz.
+\item Memory: 1$\times$ Sandisk HBF Gen1 (512 GB, 1.6 TB/s) for weights; 4$\times$ HBM4 ($\sim$192 GB) for KV cache (FP8); 8 MB SRAM.
+\item Interconnect: AXI4 + NoC.
+\end{itemize}
+
+\section{Roofline}
+Decode is memory-bound: $\sim$45 tok/s single stream for Llama-70B INT4
+(35 GB / 1.6 TB/s). Prefill is compute-bound. KV cache for 32K ctx / batch 4
+is $\sim$21.5 GB (FP8), fitting in 4 HBM4 stacks.
+
+\section{Compiler}
+LLVM 18 + PyTorch 2.4 (compile-time). Passes: tiling, scheduling, FlashAttention,
+INT4/FP8 quantization, HBF prefetch insertion. No PyTorch runtime on device.
+
+\section{Conclusion}
+The design targets desktop local LLM inference with open components, trading
+MoE for dense-first with reserved hooks.
+\end{document}
+EOF

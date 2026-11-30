@@ -1,0 +1,35 @@
+# Build artifacts
+build/
+*.o
+*.a
+*.so
+*.bin
+*.elf
+*.vcd
+*.fst
+
+# Synthesis
+*.synth
+*.netlist
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# SystemC
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# Large model weights
+models/**/*.safetensors
+models/**/*.bin
+models/**/*.gguf
+models/**/*.pt
+
+# OS
+.DS_Store

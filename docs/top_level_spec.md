@@ -1,0 +1,77 @@
+# Top-Level Specification: Local LLM Inference SoC
+
+**Version:** 0.1  **Status:** Draft  **Target:** Desktop workstation, local LLM inference
+
+## 1. Mission
+Build an open, spec-driven SoC for fast local LLM inference by adding a native
+`matmul` instruction to an open RISC-V core (CVA6) and a dedicated
+weight-streaming systolic array (WSSA), fed by Sandisk HBF (weights) and
+HBM4 (KV cache). Compiler lowers PyTorch models via LLVM 18.
+
+## 2. Top-level block diagram
+```
++---------------------------------------------------------------+
+|  RISC-V (CVA6 + RVV + matmul ext)  -- runs Linux + runtime   |
++------------------+------------------+-------------------------+
+|                    NoC (AXI4)                                |
++--------+---------+--------+---------+--------+-----------------+
+| WSSA   | WSSA   | WSSA   | WSSA   | WSSA   |  (4x32x32 attn) |
+| (attn) | (attn) | (attn) | (attn) | (FFN 128x128)          |
++--------+--------+--------+--------+--------+-----------------+
+| HBF ctrl (UCIe) -> 1x Sandisk HBF Gen1 (512GB, 1.6TB/s)     |
+| HBM4 ctrl (4 stacks, ~192GB) -> KV cache (FP8)              |
+| 8 MB SRAM (activations / partial sums / weight prefetch buf) |
++---------------------------------------------------------------+
+```
+
+## 3. Key specs
+| Item | Value |
+|---|---|
+| Base CPU | CVA6 (RV64GC) + RVV + `matmul` ext |
+| Attention arrays | 4 x 32x32 (4096 MACs total) |
+| FFN array | 1 x 128x128 (16384 MACs) |
+| Total peak | 20480 MACs = ~41 TFLOPS FP8 @1GHz |
+| Frequency | 1.0 GHz |
+| Precision (compute) | FP8 (FP32 accumulators) |
+| Weight precision | INT4 (+ per-group scales in HBF) |
+| KV cache precision | FP8 |
+| HBF | 1x Sandisk Gen1: 512 GB, 1.6 TB/s read, UCIe |
+| HBM | 4x HBM4 stacks (~192 GB), ~11 TB/s aggregate |
+| On-chip SRAM | 8 MB |
+| Max context | 32 K |
+| Max batch | 4 (roofline target) |
+| OS | Linux |
+| Model primary | Llama 3.1 70B; also 8B |
+
+## 4. Memory budget (32K ctx, batch 4, FP8 KV)
+- KV cache ~ 21.5 GB (fits in 4x HBM4)
+- Weights INT4 ~ 35 GB (fits in 1x HBF Gen1)
+
+## 5. Decode throughput target
+- ~45 tok/s single-stream (memory-bound: 35 GB / 1.6 TB/s = 21.9 ms/token)
+- Prefetch hides HBF first-byte latency after warmup
+
+## 6. Dataflow
+- Weights streamed from HBF into WSSA tiles (weight-stationary per tile)
+- Activations/KV in HBM4; partial sums in SRAM
+- FlashAttention mandatory for O(seq^2) memory control
+- MoE: dense-first; routing hooks reserved
+
+## 7. Subsystem specs
+See `docs/specs/` for detailed specs: cpu_core, systolic_array, hbf_subsystem,
+dram_kv, interconnect, compiler, runtime, systemc_model, rtl_microarch,
+verification, power_thermal.
+
+## 8. Compiler
+LLVM 18 + PyTorch 2.4 (compile-time). torch.compile lowering to custom RISC-V+matmul backend.
+Passes: tiling, scheduling, FlashAttention, quantization (INT4/FP8), HBF prefetch insertion.
+
+## 9. Verification
+SystemC cycle-approx TLM + roofline (phase 1); RTL on SKY130 (functional);
+UVM/SVA coverage.
+
+## 10. Risks
+- HBF read latency (mitigate via prefetch + SRAM weight cache)
+- CVA6 weakness on aux ops (mitigate via RVV; enhance CPU later)
+- INT4 quality (group quantization; validate perplexity)
+EOF
