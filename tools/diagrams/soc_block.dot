@@ -43,10 +43,8 @@ digraph SocBlock {
     {rank=same; hbm;}
   }
 
-  fabric -> noc [ltail=cluster_master];
-  noc -> sram;
-  noc -> hbf;
-  noc -> hbm;
+  fabric -> noc [ltail=cluster_master, dir=both, arrowtail=vee, arrowhead=vee];
+  noc -> sram [dir=both, arrowtail=vee, arrowhead=vee];
+  noc -> hbf [dir=both, arrowtail=vee, arrowhead=vee];
+  noc -> hbm [dir=both, arrowtail=vee, arrowhead=vee];
 }
-EOF
-dot -Tpng -Gdpi=200 tools/diagrams/soc_block.dot -o docs/figures/soc_block.png && dot -Tpdf tools/diagrams/soc_block.dot -o docs/figures/soc_block.pdf && echo OK
