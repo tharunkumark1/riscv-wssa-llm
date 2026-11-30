@@ -18,7 +18,6 @@ $\sim$130~W on a desktop workstation.
 \end{abstract}
 
 \tableofcontents
-\newpage
 
 \section{Motivation: The Memory Wall for Local LLMs}
 Modern LLM inference is dominated by moving weights, not computing. A 70B-parameter
@@ -54,25 +53,30 @@ we mitigate with RVV and plan a stronger core later. Heavy GEMMs run on the WSSA
 \begin{figure}[h]
 \centering
 \begin{tikzpicture}[
-  block/.style={draw,rounded corners,minimum width=2.6cm,minimum height=0.9cm,align=center,fill=blue!8},
-  mem/.style={draw,rounded corners,minimum width=3.0cm,minimum height=0.9cm,align=center,fill=orange!15},
+  mbox/.style={draw,rounded corners,minimum width=2.3cm,minimum height=0.7cm,align=center,fill=blue!10},
+  slave/.style={draw,rounded corners,minimum width=2.6cm,minimum height=0.8cm,align=center,fill=orange!15},
+  noc/.style={draw,rounded corners,minimum width=1.0cm,minimum height=6.2cm,align=center,fill=gray!25},
   arr/.style={-Stealth,thick}
 ]
-\node[block] (cpu) {RISC-V (CVA6)\\+ RVV + matmul ext};
-\node[block,right=1.2cm of cpu] (noc) {NoC / AXI4};
-\node[block,above right=0.6cm and 1.2cm of noc] (a1) {WSSA 32$\times$32\\(attn)};
-\node[block,right=0.4cm of a1] (a2) {WSSA 32$\times$32\\(attn)};
-\node[block,below right=0.6cm and 1.2cm of noc] (a3) {WSSA 32$\times$32\\(attn)};
-\node[block,right=0.4cm of a3] (a4) {WSSA 32$\times$32\\(attn)};
-\node[block,right=3.2cm of noc] (ffn) {WSSA 128$\times$128\\(FFN)};
-\node[mem,below=1.6cm of noc] (hbf) {HBF ctrl (UCIe)\\1$\times$ Sandisk Gen1\\512~GB, 1.6~TB/s};
-\node[mem,left=1.6cm of hbf] (sram) {SRAM 8~MB\\(prefetch/acts)};
-\node[mem,right=1.6cm of hbf] (hbm) {HBM4 ctrl\\4 stacks $\sim$192~GB};
-\draw[arr] (cpu) -- (noc);
-\draw[arr] (noc) -- (a1); \draw[arr] (noc) -- (a2);
-\draw[arr] (noc) -- (a3); \draw[arr] (noc) -- (a4);
-\draw[arr] (noc) -- (ffn);
-\draw[arr] (noc) -- (hbf); \draw[arr] (noc) -- (hbm); \draw[arr] (noc) -- (sram);
+% Master cluster (CPU + accel)
+\node[mbox] (cpu) at (0,2.8) {RISC-V (CVA6)\\+ RVV + matmul ext};
+\node[mbox] (a1) at (0,1.8) {WSSA 32$\times$32};
+\node[mbox] (a2) at (0,0.8) {WSSA 32$\times$32};
+\node[mbox] (a3) at (0,-0.2) {WSSA 32$\times$32};
+\node[mbox] (a4) at (0,-1.2) {WSSA 32$\times$32};
+\node[mbox] (ffn) at (0,-2.2) {WSSA 128$\times$128\\(FFN)};
+\node[draw,rounded corners,fit=(cpu)(a1)(a2)(a3)(a4)(ffn),inner sep=8pt,label=above:{Master cluster (CPU + accel)}] (cluster) {};
+% NoC
+\node[noc,right=2.4cm of cluster] (noc) {NoC\\AXI4};
+% Slaves
+\node[slave,right=2.4cm of noc,yshift=2.2cm] (sram) {SRAM 8~MB\\(prefetch/acts)};
+\node[slave,right=2.4cm of noc] (hbf) {HBF ctrl (UCIe)\\1$\times$ Sandisk Gen1\\512~GB, 1.6~TB/s};
+\node[slave,right=2.4cm of noc,yshift=-2.2cm] (hbm) {HBM4 ctrl\\4 stacks $\sim$192~GB};
+% arrows
+\draw[arr] (cluster.east) -- (noc.west);
+\draw[arr] (noc.east) -- (sram.west);
+\draw[arr] (noc.east) -- (hbf.west);
+\draw[arr] (noc.east) -- (hbm.west);
 \end{tikzpicture}
 \caption{Top-level SoC block diagram.}
 \label{fig:top}
