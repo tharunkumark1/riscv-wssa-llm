@@ -49,5 +49,3 @@ digraph SocBlock {
   noc -> hbf [dir=both, arrowtail=vee, arrowhead=vee];
   noc -> hbm [dir=both, arrowtail=vee, arrowhead=vee];
 }
-EOF
-dot -Tpng -Gdpi=200 tools/diagrams/soc_block.dot -o docs/figures/soc_block.png && dot -Tpdf tools/diagrams/soc_block.dot -o docs/figures/soc_block.pdf && echo OK

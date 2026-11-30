@@ -18,4 +18,3 @@ Lightweight C/C++ runtime; links compiled model object
 - Prefill: compute-bound, max throughput
 - Decode: memory-bound, prefetch-driven
 - Continuous batching
-EOF

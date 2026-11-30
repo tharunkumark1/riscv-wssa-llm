@@ -37,8 +37,8 @@ HBM4 (KV cache). Compiler lowers PyTorch models via LLVM 18.
 | Attention arrays | 4 x 32x32 (4096 MACs total) |
 | FFN array | 1 x 128x128 (16384 MACs) |
 | Prefetch DMA | 1 engine, descriptor-driven, dedicated NoC port |
-| Total peak | 20480 MACs = ~41 TFLOPS FP8 @1GHz |
-| Frequency | 1.0 GHz |
+| Total peak | 20480 MACs = ~123 TFLOPS FP8 @3GHz |
+| Frequency | 3.0 GHz |
 | Precision (compute) | FP8 (FP32 accumulators) |
 | Weight precision | INT4 (+ per-group scales in HBF) |
 | KV cache precision | FP8 |
@@ -82,4 +82,3 @@ UVM/SVA coverage.
 - HBF read latency (mitigate via prefetch + SRAM weight cache)
 - CVA6 weakness on aux ops (mitigate via RVV; enhance CPU later)
 - INT4 quality (group quantization; validate perplexity)
-EOF

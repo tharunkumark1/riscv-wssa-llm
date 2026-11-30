@@ -18,4 +18,3 @@
 
 ## 4. Interfaces
 - AXI4 (control + data), interrupts, debug (JTAG)
-EOF

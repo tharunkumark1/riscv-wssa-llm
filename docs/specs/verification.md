@@ -16,4 +16,3 @@
 
 ## 4. Tools
 - Verilator (simulation), Yosys (synth sanity on SKY130)
-EOF

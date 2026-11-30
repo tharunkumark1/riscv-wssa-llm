@@ -1,7 +1,7 @@
 # CPU Core Specification (CVA6 + matmul ext + RVV)
 
 ## 1. Base core
-- CVA6 (RV64GC), 6-stage in-order, 1.0 GHz
+- CVA6 (RV64GC), 6-stage in-order, 3.0 GHz
 - RVV 1.0 (VLEN=512 recommended) for aux ops (softmax, layernorm, RoPE)
 - Linux-capable (MMU, Sv39)
 
@@ -23,4 +23,3 @@
 ## 5. Limitations (phase 1)
 - In-order weak on aux ops; enhance core later
 - Single core initially; SMP hooks reserved
-EOF

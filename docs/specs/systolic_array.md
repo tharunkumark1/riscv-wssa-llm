@@ -27,4 +27,3 @@
 ## 6. Interfaces
 - AXI4 slave for control; streaming data ports to NoC
 - Completion interrupt to CPU
-EOF

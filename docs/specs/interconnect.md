@@ -9,7 +9,7 @@
 - Star/mesh hybrid: CPU-HBM-HBF on AXI; arrays on NoC
 
 ## 2. Clock domains
-- Core/NoC: 1.0 GHz
+- Core/NoC: 3.0 GHz
 - HBF UCIe: per Sandisk spec
 - HBM4: per HBM4 spec
 
@@ -22,4 +22,3 @@
 ## 4. Coherence
 - Non-coherent between CPU and arrays (explicit DMA)
 - Cache coherence only within CPU cluster (if multi-core later)
-EOF

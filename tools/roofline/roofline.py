@@ -10,7 +10,7 @@ KVHEADS = 8
 HEADDIM = 128
 FFN_TILES_MACS = 128 * 128  # 16384
 ATTN_TILES_MACS = 4 * (32 * 32)  # 4096
-FREQ = 1e9
+FREQ = 3e9
 
 def flops_per_token():
     # attention: Q,K,V,O projections + QK^T + AV (approx)

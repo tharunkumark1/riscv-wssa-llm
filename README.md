@@ -10,5 +10,4 @@ Compiler lowers PyTorch models via LLVM 18.
 - Whitepaper: `docs/whitepaper.tex`
 - Roofline tools: `tools/roofline/`
 
-Target: desktop workstation, TSMC 5 nm (SKY130 for dev), ~115-135 W load.
-EOF
+Target: desktop workstation, TSMC 5 nm (SKY130 for dev), ~160-200 W load.

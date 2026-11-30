@@ -17,4 +17,3 @@
 ## 4. Bandwidth
 - Decode: per-token KV read ~ (2*80*8*128*ctx) bytes; at 32K ctx ~ 5.3 GB/token/batch-item
 - HBM4 aggregate must sustain KV + activation traffic
-EOF

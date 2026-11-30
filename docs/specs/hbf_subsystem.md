@@ -21,4 +21,3 @@
 ## 5. Bandwidth allocation
 - Weights: 1.6 TB/s (primary)
 - Metadata (scales): piggybacked on weight reads
-EOF

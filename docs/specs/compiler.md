@@ -23,4 +23,3 @@ PyTorch model -> FX graph -> (quantize INT4/FP8) -> tiling -> scheduling -> LLVM
 ## 5. Codegen
 - `matmul` intrinsic lowering to custom instruction
 - Inline asm fallback for debugging
-EOF

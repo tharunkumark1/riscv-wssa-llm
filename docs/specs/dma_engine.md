@@ -35,4 +35,3 @@ descriptors; CPU only kicks channels.
 - Sustains 1.6 TB/s HBF bandwidth
 - Hides HBF first-byte latency after warmup
 - Compiler-controlled: tiling pass emits descriptors
-EOF

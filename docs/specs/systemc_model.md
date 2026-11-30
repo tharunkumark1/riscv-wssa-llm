@@ -16,4 +16,3 @@ Cycle-approximate TLM (untimed functional + annotated timing)
 
 ## 4. Implementation
 - SystemC 2.3; C++17; located in sim/systemc/
-EOF
