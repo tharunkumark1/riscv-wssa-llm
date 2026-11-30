@@ -10,21 +10,22 @@ HBM4 (KV cache). Compiler lowers PyTorch models via LLVM 18.
 
 ## 2. Top-level block diagram
 ```
-+-----------------------------------+   +----------------+   +-------------------------------+
-|        MASTER CLUSTER (CPU+accel) |   |                |   |        SLAVE DEVICES          |
-|  +-----------------------------+  |   |                |   |  +-------------------------+  |
-|  | RISC-V (CVA6)               |  |   |                |   |  | SRAM 8 MB               |  |
-|  | + RVV + matmul ext (Linux)  |  |   |                |   |  | (prefetch/acts)         |  |
-|  +-----------------------------+  |   |                |   |  +-------------------------+  |
-|  | WSSA 32x32 | WSSA 32x32    |  |   |                |   |  +-------------------------+  |
-|  | (attn)     | (attn)        |  +-->|   NoC / AXI4   +-->|  | HBF ctrl (UCIe)         |  |
-|  +-----------------------------+  |   |   (master/slave|   |  | 1x Sandisk HBF Gen1     |  |
-|  | WSSA 32x32 | WSSA 32x32    |  |   |    boundary)   |   |  | 512 GB, 1.6 TB/s       |  |
-|  | (attn)     | (attn)        |  |   |                |   |  +-------------------------+  |
-|  +-----------------------------+  |   |                |   |  +-------------------------+  |
-|  | WSSA 128x128 (FFN)          |  |   |                |   |  | HBM4 ctrl               |  |
-|  +-----------------------------+  |   |                |   |  | 4 stacks ~192 GB        |  |
-+-----------------------------------+   +----------------+   +-------------------------------+
++-----------------------------------------------+   +----------------+   +-------------------------------+
+|        MASTER CLUSTER (CPU + accel + DMA)     |   |                |   |        SLAVE DEVICES          |
+|  +-----------------------------------------+  |   |                |   |  +-------------------------+  |
+|  | RISC-V + WSSA (matmul ext)              |  |   |                |   |  | SRAM 8 MB               |  |
+|  | 4x 32x32 attn + 1x 128x128 FFN (Linux)  |<--+-->|   NoC / AXI4   |<->|  | (prefetch/acts)         |  |
+|  +-----------------------------------------+  |   | (bidir master/ |   |  +-------------------------+  |
+|  +-----------------------------------------+  |   |  slave boundary)|   |  +-------------------------+  |
+|  | Prefetch DMA Engine (descriptor-driven)  |<--+-->|                |<->|  | HBF ctrl (UCIe)         |  |
+|  +-----------------------------------------+  |   |                |   |  | 1x Sandisk HBF Gen1     |  |
+|                                                |   |                |   |  | 512 GB, 1.6 TB/s        |  |
+|                                                |   |                |   |  +-------------------------+  |
+|                                                |   |                |   |  +-------------------------+  |
+|                                                |   |                |   |  | HBM4 ctrl               |  |
+|                                                |   |                |   |  | 4 stacks ~192 GB        |  |
++-----------------------------------------------+   +----------------+   +-------------------------------+
+   arrows are bidirectional (read + write)
 ```
 
 ## 3. Key specs
@@ -33,6 +34,7 @@ HBM4 (KV cache). Compiler lowers PyTorch models via LLVM 18.
 | Base CPU | CVA6 (RV64GC) + RVV + `matmul` ext |
 | Attention arrays | 4 x 32x32 (4096 MACs total) |
 | FFN array | 1 x 128x128 (16384 MACs) |
+| Prefetch DMA | 1 engine, descriptor-driven, NoC master |
 | Total peak | 20480 MACs = ~41 TFLOPS FP8 @1GHz |
 | Frequency | 1.0 GHz |
 | Precision (compute) | FP8 (FP32 accumulators) |
@@ -58,6 +60,7 @@ HBM4 (KV cache). Compiler lowers PyTorch models via LLVM 18.
 - Weights streamed from HBF into WSSA tiles (weight-stationary per tile)
 - Activations/KV in HBM4; partial sums in SRAM
 - FlashAttention mandatory for O(seq^2) memory control
+- Prefetch DMA moves weight tiles HBF->SRAM (double-buffered); CPU only issues descriptors
 - MoE: dense-first; routing hooks reserved
 
 ## 7. Subsystem specs

@@ -14,9 +14,9 @@
 - Layer-major ordering for streaming; index table for random access (MoE hooks)
 
 ## 4. Latency hiding
-- First access pays full latency; prefetch saturates bandwidth thereafter
-- 8 MB SRAM prefetch buffer (~5 ms of weights at 1.6 TB/s = 8 GB? no—8 MB = 5 us) — tune buffer size
-- Actually target prefetch depth = 1-2 tiles
+- First access pays full latency; Prefetch DMA saturates bandwidth thereafter
+- HBF controller is a simple read endpoint; DMA drives HBF->SRAM (double-buffered)
+- Target prefetch depth = 1-2 tiles
 
 ## 5. Bandwidth allocation
 - Weights: 1.6 TB/s (primary)

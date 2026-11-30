@@ -12,6 +12,7 @@ PyTorch model -> FX graph -> (quantize INT4/FP8) -> tiling -> scheduling -> LLVM
 - FlashAttention tiling (avoid O(seq^2) memory)
 - Matmul tiling to 32x32 (attn) / 128x128 (FFN)
 - HBF prefetch insertion (weight stream schedule)
+- DMA descriptor emission (HBF->SRAM tiles, double-buffered)
 - KV-cache paged allocation
 - Quantization: INT4 weights, FP8 KV, FP8 compute
 

@@ -3,7 +3,7 @@ digraph SocBlock {
   splines=ortho;
   compound=true;
   node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10];
-  edge [arrowhead=vee, arrowsize=0.8];
+  edge [arrowhead=vee, arrowtail=vee, dir=both, arrowsize=0.8];
 
   subgraph cluster_master {
     label="Master Cluster (CPU + Accelerator)";
@@ -13,25 +13,18 @@ digraph SocBlock {
     fontsize=12;
     fontname="Helvetica-Bold";
 
-    cpu [label="RISC-V (CVA6)\n+ RVV + matmul ext\n(Linux runtime)", fillcolor="#bbdefb", width=2.0];
-    a1 [label="WSSA 32x32\n(attn)", fillcolor="#c8e6c9", width=1.5];
-    a2 [label="WSSA 32x32\n(attn)", fillcolor="#c8e6c9", width=1.5];
-    a3 [label="WSSA 32x32\n(attn)", fillcolor="#c8e6c9", width=1.5];
-    a4 [label="WSSA 32x32\n(attn)", fillcolor="#c8e6c9", width=1.5];
-    ffn [label="WSSA 128x128\n(FFN)", fillcolor="#c8e6c9", width=1.5];
-    fabric [label="Local Fabric", fillcolor="#fff9c4", width=2.0, height=0.5];
+    cpu [label="RISC-V + WSSA\n(matmul ext)\n4x 32x32 attn + 1x 128x128 FFN\n(Linux runtime)", fillcolor="#bbdefb", width=2.4];
+    dma [label="Prefetch DMA Engine\n(compiler-configured\ndescriptors)", fillcolor="#fff9c4", width=2.4];
+    fabric [label="Local Fabric", fillcolor="#e0e0e0", width=2.4, height=0.5];
 
-    {rank=same; cpu; a1; a2;}
-    {rank=same; a3; a4; ffn;}
+    {rank=same; cpu; dma;}
     {rank=same; fabric;}
 
     cpu -> fabric;
-    a1 -> fabric; a2 -> fabric;
-    a3 -> fabric; a4 -> fabric;
-    ffn -> fabric;
+    dma -> fabric;
   }
 
-  noc [label="NoC / AXI4\n(master-slave boundary)", fillcolor="#e0e0e0", width=1.6, height=2.0];
+  noc [label="NoC / AXI4\n(master-slave boundary)", fillcolor="#d1d1d1", width=1.6, height=2.2];
 
   subgraph cluster_slave {
     label="Slave Devices";
@@ -41,9 +34,9 @@ digraph SocBlock {
     fontsize=12;
     fontname="Helvetica-Bold";
 
-    sram [label="SRAM 8 MB\n(prefetch / acts)", fillcolor="#ffe0b2", width=2.0];
-    hbf [label="HBF Ctrl (UCIe)\n1x Sandisk Gen1\n512 GB, 1.6 TB/s", fillcolor="#ffe0b2", width=2.0];
-    hbm [label="HBM4 Ctrl\n4 stacks ~192 GB", fillcolor="#ffe0b2", width=2.0];
+    sram [label="SRAM 8 MB\n(prefetch / acts)", fillcolor="#ffe0b2", width=2.2];
+    hbf [label="HBF Ctrl (UCIe)\n1x Sandisk Gen1\n512 GB, 1.6 TB/s\n(simple read endpoint)", fillcolor="#ffe0b2", width=2.2];
+    hbm [label="HBM4 Ctrl\n4 stacks ~192 GB", fillcolor="#ffe0b2", width=2.2];
 
     {rank=same; sram;}
     {rank=same; hbf;}
@@ -55,3 +48,5 @@ digraph SocBlock {
   noc -> hbf;
   noc -> hbm;
 }
+EOF
+dot -Tpng -Gdpi=200 tools/diagrams/soc_block.dot -o docs/figures/soc_block.png && dot -Tpdf tools/diagrams/soc_block.dot -o docs/figures/soc_block.pdf && echo OK

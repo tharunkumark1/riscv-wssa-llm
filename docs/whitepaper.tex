@@ -45,6 +45,9 @@ accelerator is a coprocessor, not an autonomous device, simplifying debugging an
 verification.
 \item \textbf{Open ecosystem.} RISC-V + LLVM + PyTorch are all open, enabling
 community contribution and auditability.
+\item \textbf{Prefetch DMA.} A separate descriptor-driven DMA engine moves weight tiles
+HBF$\rightarrow$SRAM, offloading the CPU, sustaining 1.6~TB/s and hiding HBF
+first-byte latency via double-buffering; the compiler emits descriptors.
 \end{itemize}
 Trade-off: CVA6 is in-order and weak on auxiliary ops (softmax, layernorm, RoPE);
 we mitigate with RVV and plan a stronger core later. Heavy GEMMs run on the WSSA.
@@ -102,6 +105,13 @@ divides 8192 and 28672 evenly.
 KV cache for 32K context / batch 4 / 70B $\approx$ 21.5~GB (FP8), fitting in 4 HBM4
 stacks. Weights $\approx$ 35~GB (INT4) fit in one HBF stack.
 
+\subsection{Prefetch DMA}
+A dedicated DMA engine (NoC master) streams weight tiles HBF$\rightarrow$SRAM using
+compiler-emitted descriptors (source, destination, size, stride, double-buffer select).
+This keeps the CPU off the data path, sustains HBF bandwidth and hides first-byte
+latency. The HBF controller is a simple read endpoint with no redundant
+auto-prefetch.
+
 \section{Supported Workloads and Specifications}
 \begin{table}[h]
 \centering
@@ -119,6 +129,7 @@ Frequency & 1.0 GHz \\
 HBF & 1$\times$ Sandisk Gen1 (512 GB, 1.6 TB/s) \\
 HBM & 4$\times$ HBM4 ($\sim$192 GB, $\sim$11 TB/s) \\
 SRAM & 8 MB \\
+Prefetch DMA & 1 engine, descriptor-driven, NoC master \\
 OS & Linux \\
 Power (load) & $\sim$115--135 W (300 W PSU recommended) \\
 \bottomrule

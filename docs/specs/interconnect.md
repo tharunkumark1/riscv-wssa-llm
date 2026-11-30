@@ -1,6 +1,7 @@
 # Interconnect Specification
 
 ## 1. Topology
+- Masters: CPU, Prefetch DMA. Slaves: SRAM, HBF ctrl, HBM4 ctrl.
 - AXI4 (64-bit/512-bit data) + NoC for tile-to-tile
 - Star/mesh hybrid: CPU-HBM-HBF on AXI; arrays on NoC
 
