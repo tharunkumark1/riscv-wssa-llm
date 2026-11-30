@@ -18,7 +18,6 @@ quantization. Target: Llama-70B at 32K context, batch 4, $\sim$45 tok/s at
 $\sim$130~W on a desktop workstation.
 \end{abstract}
 
-\tableofcontents
 
 \section{Motivation: The Memory Wall for Local LLMs}
 Modern LLM inference is dominated by moving weights, not computing. A 70B-parameter
@@ -49,6 +48,9 @@ community contribution and auditability.
 \item \textbf{Prefetch DMA.} A separate descriptor-driven DMA engine moves weight tiles
 HBF$\rightarrow$SRAM, offloading the CPU, sustaining 1.6~TB/s and hiding HBF
 first-byte latency via double-buffering; the compiler emits descriptors.
+\item \textbf{Dedicated DMA path.} The DMA has its own physical NoC port, separate
+from the CPU path, so bulk weight prefetch cannot stall CPU control or activation
+traffic (no head-of-line blocking, sustained prefetch bandwidth).
 \end{itemize}
 Trade-off: CVA6 is in-order and weak on auxiliary ops (softmax, layernorm, RoPE);
 we mitigate with RVV and plan a stronger core later. Heavy GEMMs run on the WSSA.
@@ -111,7 +113,8 @@ A dedicated DMA engine (NoC master) streams weight tiles HBF$\rightarrow$SRAM us
 compiler-emitted descriptors (source, destination, size, stride, double-buffer select).
 This keeps the CPU off the data path, sustains HBF bandwidth and hides first-byte
 latency. The HBF controller is a simple read endpoint with no redundant
-auto-prefetch.
+auto-prefetch. The DMA uses a dedicated NoC port (separate from the CPU path) so
+prefetch traffic cannot choke the CPU interface.
 
 \section{Supported Workloads and Specifications}
 \begin{table}[h]

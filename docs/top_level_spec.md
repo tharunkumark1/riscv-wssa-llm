@@ -17,8 +17,8 @@ HBM4 (KV cache). Compiler lowers PyTorch models via LLVM 18.
 |  | 4x 32x32 attn + 1x 128x128 FFN (Linux)  |<--+-->|   NoC / AXI4   |<->|  | (prefetch/acts)         |  |
 |  +-----------------------------------------+  |   | (bidir master/ |   |  +-------------------------+  |
 |  +-----------------------------------------+  |   |  slave boundary)|   |  +-------------------------+  |
-|  | Prefetch DMA Engine (descriptor-driven)  |<--+-->|                |<->|  | HBF ctrl (UCIe)         |  |
-|  +-----------------------------------------+  |   |                |   |  | 1x Sandisk HBF Gen1     |  |
+|  | Prefetch DMA Engine (descriptor-driven)  |<==+==>|  (dedicated    |<->|  | HBF ctrl (UCIe)         |  |
+|  +-----------------------------------------+  |   |   DMA port)     |   |  | 1x Sandisk HBF Gen1     |  |
 |                                                |   |                |   |  | 512 GB, 1.6 TB/s        |  |
 |                                                |   |                |   |  +-------------------------+  |
 |                                                |   |                |   |  +-------------------------+  |
@@ -26,6 +26,7 @@ HBM4 (KV cache). Compiler lowers PyTorch models via LLVM 18.
 |                                                |   |                |   |  | 4 stacks ~192 GB        |  |
 +-----------------------------------------------+   +----------------+   +-------------------------------+
    arrows are bidirectional (read + write)
+   CPU path: CPU+WSSA -> (fabric) -> NoC ; DMA path: DMA -> NoC (dedicated, no fabric sharing)
 ```
 
 ## 3. Key specs
@@ -34,7 +35,7 @@ HBM4 (KV cache). Compiler lowers PyTorch models via LLVM 18.
 | Base CPU | CVA6 (RV64GC) + RVV + `matmul` ext |
 | Attention arrays | 4 x 32x32 (4096 MACs total) |
 | FFN array | 1 x 128x128 (16384 MACs) |
-| Prefetch DMA | 1 engine, descriptor-driven, NoC master |
+| Prefetch DMA | 1 engine, descriptor-driven, dedicated NoC port |
 | Total peak | 20480 MACs = ~41 TFLOPS FP8 @1GHz |
 | Frequency | 1.0 GHz |
 | Precision (compute) | FP8 (FP32 accumulators) |
@@ -60,7 +61,7 @@ HBM4 (KV cache). Compiler lowers PyTorch models via LLVM 18.
 - Weights streamed from HBF into WSSA tiles (weight-stationary per tile)
 - Activations/KV in HBM4; partial sums in SRAM
 - FlashAttention mandatory for O(seq^2) memory control
-- Prefetch DMA moves weight tiles HBF->SRAM (double-buffered); CPU only issues descriptors
+- Prefetch DMA moves weight tiles HBF->SRAM (double-buffered) over a dedicated NoC port; CPU only issues descriptors
 - MoE: dense-first; routing hooks reserved
 
 ## 7. Subsystem specs

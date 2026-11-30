@@ -21,7 +21,6 @@ digraph SocBlock {
     {rank=same; fabric;}
 
     cpu -> fabric;
-    dma -> fabric;
   }
 
   noc [label="NoC / AXI4\n(master-slave boundary)", fillcolor="#d1d1d1", width=1.6, height=2.2];
@@ -44,6 +43,7 @@ digraph SocBlock {
   }
 
   fabric -> noc [ltail=cluster_master, dir=both, arrowtail=vee, arrowhead=vee];
+  dma -> noc [dir=both, arrowtail=vee, arrowhead=vee, xlabel="dedicated DMA port", fontcolor="#5d4037"];
   noc -> sram [dir=both, arrowtail=vee, arrowhead=vee];
   noc -> hbf [dir=both, arrowtail=vee, arrowhead=vee];
   noc -> hbm [dir=both, arrowtail=vee, arrowhead=vee];

@@ -5,6 +5,7 @@ Offload weight-tile movement from HBF to SRAM so the CPU is not on the
 critical path and HBF bandwidth stays saturated (double-buffered prefetch).
 
 ## 2. Placement
+- Dedicated NoC port: DMA has its own physical ingress to the NoC, separate from the CPU path, so prefetch traffic cannot choke the CPU interface.
 Separate NoC master (not inside HBF controller). Compiler configures it via
 descriptors; CPU only kicks channels.
 
