@@ -37,6 +37,7 @@ models/**/*.pt
 # LaTeX build artifacts
 *.aux
 *.out
-*.pdf
+docs/*.pdf
 *.synctex.gz
 *.log
+*.toc
