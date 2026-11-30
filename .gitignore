@@ -33,3 +33,10 @@ models/**/*.pt
 
 # OS
 .DS_Store
+
+# LaTeX build artifacts
+*.aux
+*.out
+*.pdf
+*.synctex.gz
+*.log
