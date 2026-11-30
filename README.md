@@ -7,7 +7,9 @@ Compiler lowers PyTorch models via LLVM 18.
 
 - Top-level spec: `docs/top_level_spec.md`
 - Subsystem specs: `docs/specs/`
-- Whitepaper: `docs/whitepaper.tex`
+- Whitepaper (Markdown): `docs/whitepaper.md`
+- Whitepaper (LaTeX): `docs/whitepaper.tex`
+- Whitepaper (PDF, Pages): https://tharunkumark1.github.io/riscv-wssa-llm/
 - Roofline tools: `tools/roofline/`
 
 Target: desktop workstation, TSMC 5 nm (SKY130 for dev), ~160-200 W load.

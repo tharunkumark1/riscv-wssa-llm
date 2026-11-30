@@ -1,0 +1,74 @@
+name: Build and deploy whitepaper
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install LaTeX and graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y texlive-latex-extra texlive-fonts-recommended graphviz
+
+      - name: Generate diagram
+        run: |
+          dot -Tpdf tools/diagrams/soc_block.dot -o docs/figures/soc_block.pdf
+
+      - name: Compile whitepaper
+        working-directory: docs
+        run: |
+          pdflatex -interaction=nonstopmode whitepaper.tex
+          pdflatex -interaction=nonstopmode whitepaper.tex
+
+      - name: Prepare site
+        run: |
+          mkdir -p _site
+          cp docs/whitepaper.pdf _site/
+          cp docs/figures/soc_block.png _site/
+          cat > _site/index.html <<'HTMLEOF'
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <title>Local LLM Inference SoC Whitepaper</title>
+          </head>
+          <body>
+            <h1>Local LLM Inference SoC Whitepaper</h1>
+            <p><a href="whitepaper.pdf">Download whitepaper (PDF)</a></p>
+            <p>Markdown version: <a href="https://github.com/tharunkumark1/riscv-wssa-llm/blob/main/docs/whitepaper.md">docs/whitepaper.md</a></p>
+            <p><img src="soc_block.png" alt="SoC block diagram" style="max-width:100%"></p>
+          </body>
+          </html>
+          HTMLEOF
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
