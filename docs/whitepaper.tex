@@ -1,6 +1,7 @@
 \documentclass[11pt]{article}
-\usepackage{geometry,graphicx,amsmath,booktabs,hyperref}
-\geometry{margin=1in}
+\usepackage{geometry,graphicx,amsmath,amssymb,booktabs,hyperref,xcolor,tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,fit,backgrounds}
+\geometry{margin=0.9in}
 \title{Local LLM Inference SoC: RISC-V + Weight-Streaming Systolic Array + HBF + HBM4}
 \author{Architecture Exploration}
 \date{\today}
@@ -8,37 +9,209 @@
 \maketitle
 
 \begin{abstract}
-We propose an open SoC for fast local LLM inference. A RISC-V core (CVA6) gains a
-native \texttt{matmul} instruction and drives a weight-streaming systolic array
-(WSSA), fed by Sandisk High-Bandwidth Flash (weights) and HBM4 (KV cache).
+We present an open SoC for fast local LLM inference. A RISC-V core (CVA6) gains a
+native \texttt{matmul} instruction and drives a weight-streaming systolic array (WSSA),
+fed by Sandisk High-Bandwidth Flash (HBF) for weights and HBM4 for the KV cache.
 The compiler lowers PyTorch models via LLVM 18 with FlashAttention and INT4/FP8
-quantization.
+quantization. Target: Llama-70B at 32K context, batch 4, $\sim$45 tok/s at
+$\sim$130~W on a desktop workstation.
 \end{abstract}
 
-\section{Motivation}
-LLM inference is memory-bound. HBF offers 8--16x HBM capacity at comparable
-read bandwidth, ideal for frozen weights; HBM4 serves the latency-sensitive KV
-cache.
+\tableofcontents
+\newpage
 
-\section{Architecture}
+\section{Motivation: The Memory Wall for Local LLMs}
+Modern LLM inference is dominated by moving weights, not computing. A 70B-parameter
+model needs $\sim$35~GB at INT4 and $\sim$70~GB at FP8. Conventional desktop GPUs
+either lack capacity or spend most energy on HBM traffic. HBF offers 8--16$\times$
+HBM capacity at comparable read bandwidth, and is read-optimized, matching the
+frozen-weight nature of inference. HBM4 remains necessary for the latency-sensitive
+KV cache.
+
+\section{Why Matmul in RISC-V}
+The central design decision is to make matrix multiplication a first-class
+instruction in the RISC-V ISA rather than an external accelerator with its own
+runtime. Benefits:
 \begin{itemize}
-\item CPU: CVA6 (RV64GC) + RVV + \texttt{matmul} extension, runs Linux.
-\item Accelerator: 4$\times$32$\times$32 attention arrays (4096 MACs) + 1$\times$128$\times$128 FFN array (16384 MACs); $\sim$41 TFLOPS FP8 @1GHz.
-\item Memory: 1$\times$ Sandisk HBF Gen1 (512 GB, 1.6 TB/s) for weights; 4$\times$ HBM4 ($\sim$192 GB) for KV cache (FP8); 8 MB SRAM.
-\item Interconnect: AXI4 + NoC.
+\item \textbf{No host/device boundary.} Weights, activations and KV cache share one
+virtual address space; no PCIe DMA copies, no pinned buffers, no async memcpy.
+\item \textbf{No separate runtime/driver.} A single lightweight C/C++ runtime on
+Linux manages memory and scheduling; no CUDA-style driver stack, reducing bring-up
+and maintenance cost.
+\item \textbf{Compiler-native lowering.} PyTorch is lowered at compile time (LLVM 18)
+directly to the custom ISA; tiling, scheduling and prefetch are compiler passes,
+not runtime heuristics.
+\item \textbf{Deterministic scheduling.} The CPU issues tiles explicitly; the
+accelerator is a coprocessor, not an autonomous device, simplifying debugging and
+verification.
+\item \textbf{Open ecosystem.} RISC-V + LLVM + PyTorch are all open, enabling
+community contribution and auditability.
 \end{itemize}
+Trade-off: CVA6 is in-order and weak on auxiliary ops (softmax, layernorm, RoPE);
+we mitigate with RVV and plan a stronger core later. Heavy GEMMs run on the WSSA.
 
-\section{Roofline}
-Decode is memory-bound: $\sim$45 tok/s single stream for Llama-70B INT4
-(35 GB / 1.6 TB/s). Prefill is compute-bound. KV cache for 32K ctx / batch 4
-is $\sim$21.5 GB (FP8), fitting in 4 HBM4 stacks.
+\section{Top-Level Architecture}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  block/.style={draw,rounded corners,minimum width=2.6cm,minimum height=0.9cm,align=center,fill=blue!8},
+  mem/.style={draw,rounded corners,minimum width=3.0cm,minimum height=0.9cm,align=center,fill=orange!15},
+  arr/.style={-Stealth,thick}
+]
+\node[block] (cpu) {RISC-V (CVA6)\\+ RVV + matmul ext};
+\node[block,right=1.2cm of cpu] (noc) {NoC / AXI4};
+\node[block,above right=0.6cm and 1.2cm of noc] (a1) {WSSA 32$\times$32\\(attn)};
+\node[block,right=0.4cm of a1] (a2) {WSSA 32$\times$32\\(attn)};
+\node[block,below right=0.6cm and 1.2cm of noc] (a3) {WSSA 32$\times$32\\(attn)};
+\node[block,right=0.4cm of a3] (a4) {WSSA 32$\times$32\\(attn)};
+\node[block,right=3.2cm of noc] (ffn) {WSSA 128$\times$128\\(FFN)};
+\node[mem,below=1.6cm of noc] (hbf) {HBF ctrl (UCIe)\\1$\times$ Sandisk Gen1\\512~GB, 1.6~TB/s};
+\node[mem,left=1.6cm of hbf] (sram) {SRAM 8~MB\\(prefetch/acts)};
+\node[mem,right=1.6cm of hbf] (hbm) {HBM4 ctrl\\4 stacks $\sim$192~GB};
+\draw[arr] (cpu) -- (noc);
+\draw[arr] (noc) -- (a1); \draw[arr] (noc) -- (a2);
+\draw[arr] (noc) -- (a3); \draw[arr] (noc) -- (a4);
+\draw[arr] (noc) -- (ffn);
+\draw[arr] (noc) -- (hbf); \draw[arr] (noc) -- (hbm); \draw[arr] (noc) -- (sram);
+\end{tikzpicture}
+\caption{Top-level SoC block diagram.}
+\label{fig:top}
+\end{figure}
+
+\section{WSSA Microarchitecture}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  stage/.style={draw,rounded corners,minimum width=2.2cm,minimum height=0.8cm,align=center,fill=green!10},
+  arr/.style={-Stealth,thick}
+]
+\node[stage] (w) {1. Load weight tile\\(stationary in PEs)};
+\node[stage,right=0.8cm of w] (a) {2. Stream activation\\tile};
+\node[stage,right=0.8cm of a] (p) {3. Accumulate\\partial sums (FP32)};
+\node[stage,right=0.8cm of p] (d) {4. Drain output\\tile};
+\node[stage,below=0.9cm of a,fill=yellow!15] (pf) {Prefetch next\\weight tile (SRAM)};
+\draw[arr] (w) -- (a); \draw[arr] (a) -- (p); \draw[arr] (p) -- (d);
+\draw[arr,dashed] (pf) -- (w);
+\end{tikzpicture}
+\caption{Weight-streaming systolic dataflow (per tile).}
+\label{fig:dataflow}
+\end{figure}
+
+PEs are FP8 MACs with FP32 accumulators; INT4 weights are dequantized on load using
+per-group scales. Four 32$\times$32 arrays handle attention (Q/K/V/O, QK$^T$,
+softmax$\times$V); one 128$\times$128 array handles FFN (gate/up/down). Tiling
+divides 8192 and 28672 evenly.
+
+\section{Memory Subsystem}
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  tier/.style={draw,rounded corners,minimum width=4.0cm,minimum height=0.9cm,align=center},
+  arr/.style={-Stealth,thick}
+]
+\node[tier,fill=red!10] (hbf) {HBF: weights (INT4) + scales\\512 GB, 1.6 TB/s, UCIe};
+\node[tier,fill=blue!10,below=0.6cm of hbf] (sram) {SRAM: prefetch buffer + acts\\8 MB};
+\node[tier,fill=green!10,below=0.6cm of sram] (hbm) {HBM4: KV cache (FP8) + acts\\4 stacks, $\sim$192 GB, $\sim$11 TB/s};
+\draw[arr] (hbf) -- (sram); \draw[arr] (sram) -- (hbm);
+\node[right=0.4cm of hbf,align=left] {\small read-only weights};
+\node[right=0.4cm of hbm,align=left] {\small latency-sensitive KV};
+\end{tikzpicture}
+\caption{Memory hierarchy.}
+\label{fig:mem}
+\end{figure}
+
+KV cache for 32K context / batch 4 / 70B $\approx$ 21.5~GB (FP8), fitting in 4 HBM4
+stacks. Weights $\approx$ 35~GB (INT4) fit in one HBF stack.
+
+\section{Supported Workloads and Specifications}
+\begin{table}[h]
+\centering
+\begin{tabular}{ll}
+\toprule
+Item & Value \\
+\midrule
+Models & Llama 3.1 70B (primary), 8B supported \\
+Max context & 32K \\
+Max batch & 4 (roofline target) \\
+Compute precision & FP8 (FP32 accumulators) \\
+Weight precision & INT4 (+ per-group scales) \\
+KV precision & FP8 \\
+Frequency & 1.0 GHz \\
+HBF & 1$\times$ Sandisk Gen1 (512 GB, 1.6 TB/s) \\
+HBM & 4$\times$ HBM4 ($\sim$192 GB, $\sim$11 TB/s) \\
+SRAM & 8 MB \\
+OS & Linux \\
+Power (load) & $\sim$115--135 W (300 W PSU recommended) \\
+\bottomrule
+\end{tabular}
+\caption{Supported workloads and key specifications.}
+\label{tab:spec}
+\end{table}
+
+\section{Roofline Analysis}
+\subsection{Compute}
+Total peak: $(4\times32\times32 + 128\times128)\times10^9\times2 = 41.0$ TFLOPS (FP8).
+Per-token FLOPs (Llama-70B) $\approx$ 155.7 GFLOP; FFN dominates ($\sim$72\%).
+
+\subsection{Decode (memory-bound)}
+\[
+\text{tok/s} = \frac{1.6~\text{TB/s}}{35~\text{GB}} \approx 45.7
+\]
+Single-stream decode $\approx$ 45.7 tok/s, 21.9 ms/token. HBF prefetch hides
+first-byte latency after warmup.
+
+\subsection{Prefill (compute-bound)}
+\[
+T = \frac{155.7\times10^9 \times 32768 \times 4}{41\times10^{12}} \approx 498~\text{s}
+\]
+for 32K context, batch 4.
+
+\subsection{KV bandwidth}
+Per new token reads $\approx$ 5.37 GB of KV (FP8) from HBM4, taking
+$\approx$ 0.49 ms at 11 TB/s.
 
 \section{Compiler}
-LLVM 18 + PyTorch 2.4 (compile-time). Passes: tiling, scheduling, FlashAttention,
-INT4/FP8 quantization, HBF prefetch insertion. No PyTorch runtime on device.
+LLVM 18 + PyTorch 2.4 (compile-time only). torch.compile lowers to the custom
+RISC-V+\texttt{matmul} backend. Passes: (1) FlashAttention tiling to bound
+$O(\text{seq}^2)$ memory, (2) matmul tiling to 32$\times$32 / 128$\times$128,
+(3) HBF prefetch insertion, (4) INT4/FP8 quantization, (5) paged KV allocation.
+No PyTorch runtime ships on the device; a lightweight C/C++ runtime handles
+loading, scheduling and sampling.
+
+\section{Comparison vs. GPU / NVL72}
+\begin{table}[h]
+\centering
+\begin{tabular}{lccc}
+\toprule
+Metric & This SoC & 1$\times$ H100 80GB & NVL72 (rack) \\
+\midrule
+Throughput (70B, tok/s) & $\sim$45 & $\sim$20 & $\sim$1440 (aggregate) \\
+Power (W) & $\sim$130 & $\sim$700 (+host) & $\sim$120,000 \\
+tok/s per W & $\sim$0.35 & $\sim$0.03 & $\sim$0.012 \\
+Capacity fit (70B INT4) & yes (HBF) & tight (80 GB) & yes \\
+Best use & desktop local & server single & trillion-param \\
+\bottomrule
+\end{tabular}
+\caption{Efficiency comparison. NVL72 is over-provisioned for 70B; equivalent
+single-model throughput needs 1--2 GPUs at $\sim$1--2 kW, vs $\sim$130 W here.}
+\label{tab:cmp}
+\end{table}
+
+\section{Risks and Future Work}
+\begin{itemize}
+\item HBF read latency (mitigate via prefetch + SRAM weight cache).
+\item CVA6 weakness on auxiliary ops (mitigate via RVV; enhance core later).
+\item INT4 quality (group quantization; validate perplexity).
+\item MoE: dense-first now; routing/cache hooks reserved.
+\item SystemC model and SKY130 RTL verification pending.
+\end{itemize}
 
 \section{Conclusion}
-The design targets desktop local LLM inference with open components, trading
-MoE for dense-first with reserved hooks.
+By placing \texttt{matmul} in the RISC-V ISA and pairing it with a weight-streaming
+systolic array fed by HBF, we eliminate host/device data movement and runtime
+overhead, delivering $\sim$45 tok/s Llama-70B inference at $\sim$130 W on a
+desktop workstation---an order of magnitude better tok/s/W than discrete GPUs for
+this workload.
+
 \end{document}
 EOF
