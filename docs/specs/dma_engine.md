@@ -5,8 +5,9 @@ Offload weight-tile movement from HBF to SRAM so the CPU is not on the
 critical path and HBF bandwidth stays saturated (double-buffered prefetch).
 
 ## 2. Placement
-- Config interface: bidirectional path from Local Fabric (CPU programs descriptors, reads status).
-- Data interface: bidirectional path to NoC for bulk HBF->SRAM transfers (isolated from CPU traffic).
+- DMA is a separate device on the NoC with two ports: slave (config) and master (data). It is not autonomous.
+- Slave (config) interface: bidirectional NoC slave port (CPU programs descriptors, reads status over the NoC).
+- Master (data) interface: bidirectional NoC master port for bulk HBF->SRAM transfers (isolated from CPU traffic).
 - DMA is not autonomous: it requires CPU configuration over the fabric before running.
 Separate NoC master (not inside HBF controller). Compiler configures it via
 descriptors; CPU only kicks channels.

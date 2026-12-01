@@ -2,7 +2,7 @@
 
 Open, spec-driven SoC for fast local LLM inference (Llama-70B primary, 8B supported).
 Adds a native `matmul` instruction to CVA6 (RISC-V) + dedicated weight-streaming
-systolic array (WSSA), fed by Sandisk HBF (weights) and HBM4 (KV cache).
+systolic array (WSSA), fed by HBF (weights) and HBM4 (KV cache).
 Compiler lowers PyTorch models via LLVM 18.
 
 - Top-level spec: `docs/top_level_spec.md`

@@ -25,5 +25,6 @@
 - Hide HBF latency after warmup
 
 ## 6. Interfaces
+- Clock domain: 3.0 GHz (WSSA); async CDC to 2.5 GHz core if unified clock not used.
 - AXI4 slave for control; streaming data ports to NoC
 - Completion interrupt to CPU

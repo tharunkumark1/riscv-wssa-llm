@@ -6,6 +6,7 @@
 ## 2. Breakdown (estimate)
 - Compute (arrays): 45-75 W
 - HBM4 (4 stacks): ~60 W
+- SRAM (64 MB): ~5-10 W (area/power significant; verify against budget)
 - HBF read: 20-30 W
 - CPU/NoC/IO: ~30-40 W
 
