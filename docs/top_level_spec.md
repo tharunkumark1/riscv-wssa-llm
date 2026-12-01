@@ -54,9 +54,10 @@ HBM4 (KV cache). Compiler lowers PyTorch models via LLVM 18.
 - KV cache ~ 21.5 GB (fits in 4x HBM4)
 - Weights INT4 ~ 35 GB (fits in 1x HBF Gen1)
 
-## 5. Decode throughput target
-- ~45 tok/s single-stream (memory-bound: 35 GB / 1.6 TB/s = 21.9 ms/token)
-- Prefetch hides HBF first-byte latency after warmup
+## 5. Decode characteristics
+- Decode is memory-bound on HBF bandwidth; throughput/latency depend on context and batch.
+- Prefetch (via DMA) hides HBF first-byte latency after warmup.
+- See `tools/roofline/roofline.py` for analysis.
 
 ## 6. Dataflow
 - Weights streamed from HBF into WSSA tiles (weight-stationary per tile)
@@ -75,7 +76,7 @@ LLVM 18 + PyTorch 2.4 (compile-time). torch.compile lowering to custom RISC-V+ma
 Passes: tiling, scheduling, FlashAttention, quantization (INT4/FP8), HBF prefetch insertion.
 
 ## 9. Verification
-SystemC cycle-approx TLM + roofline (phase 1); RTL on SKY130 (functional);
+SystemC cycle-approx TLM + roofline (phase 1); RTL verification on TSMC 5 nm (functional + timing);
 UVM/SVA coverage.
 
 ## 10. Risks

@@ -12,4 +12,4 @@ Compiler lowers PyTorch models via LLVM 18.
 - Whitepaper (PDF, Pages): https://tharunkumark1.github.io/riscv-wssa-llm/
 - Roofline tools: `tools/roofline/`
 
-Target: desktop workstation, TSMC 5 nm (SKY130 for dev), ~160-200 W load.
+Target: desktop workstation, TSMC 5 nm, ~160-200 W load.

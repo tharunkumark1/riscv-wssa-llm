@@ -13,8 +13,9 @@
 - rtl/interconnect/{noc,axi_bridge}
 
 ## 3. Dev target
-- SKY130 PDK for functional RTL + synthesis sanity
-- 5 nm perf numbers from SystemC/roofline, not SKY130
+- Target process: TSMC 5 nm (single process node, 3 GHz target)
+- Functional verification and synthesis sanity on TSMC 5 nm flow
+- Perf numbers from SystemC/roofline
 
 ## 4. Interfaces
 - AXI4 (control + data), interrupts, debug (JTAG)

@@ -4,7 +4,7 @@
 
 ## Abstract
 
-We present an open SoC for fast local LLM inference. A RISC-V core (CVA6) gains a native `matmul` instruction and drives a weight-streaming systolic array (WSSA), fed by Sandisk High-Bandwidth Flash (HBF) for weights and HBM4 for the KV cache. The compiler lowers PyTorch models via LLVM 18 with FlashAttention and INT4/FP8 quantization. Target: Llama-70B at 32K context, batch 4, ~45 tok/s at ~180 W on a desktop workstation.
+We present an open SoC for fast local LLM inference. A RISC-V core (CVA6) gains a native `matmul` instruction and drives a weight-streaming systolic array (WSSA), fed by Sandisk High-Bandwidth Flash (HBF) for weights and HBM4 for the KV cache. The compiler lowers PyTorch models via LLVM 18 with FlashAttention and INT4/FP8 quantization. Target: Llama-70B at 32K context, batch 4, on a desktop workstation (~180 W).
 
 ## Motivation: The Memory Wall for Local LLMs
 
@@ -75,9 +75,9 @@ KV cache for 32K context / batch 4 / 70B ≈ 21.5 GB (FP8), fitting in 4 HBM4 st
 
 **Compute:** Total peak: $(4 \times 32 \times 32 + 128 \times 128) \times 3 \times 10^9 \times 2 = 122.9$ TFLOPS (FP8). Per-token FLOPs (Llama-70B) ≈ 155.7 GFLOP; FFN dominates (~72%).
 
-**Decode (memory-bound):** $\text{tok/s} = 1.6~\text{TB/s} / 35~\text{GB} \approx 45.7$. Single-stream decode ≈ 45.7 tok/s, 21.9 ms/token. HBF prefetch hides first-byte latency after warmup.
+**Decode (memory-bound):** Decode is memory-bound on HBF bandwidth; throughput and latency depend on context and batch. HBF prefetch hides first-byte latency after warmup. See `tools/roofline/roofline.py`.
 
-**Prefill (compute-bound):** $T = (155.7 \times 10^9 \times 32768 \times 4) / (123 \times 10^{12}) \approx 166~\text{s}$ for 32K context, batch 4.
+**Prefill (compute-bound):** Prefill is compute-bound; duration depends on context and batch. See `tools/roofline/roofline.py`.
 
 **KV bandwidth:** Per new token reads ≈ 5.37 GB of KV (FP8) from HBM4, taking ≈ 0.49 ms at 11 TB/s.
 
@@ -89,29 +89,17 @@ LLVM 18 + PyTorch 2.4 (compile-time only). torch.compile lowers to the custom RI
 
 A DMA engine streams weight tiles HBF→SRAM using compiler-emitted descriptors (source, destination, size, stride, double-buffer select). It is configured by the CPU over the Local Fabric (bidirectional) and is not autonomous. Bulk data moves over a separate NoC path so prefetch traffic cannot choke the CPU interface. The HBF controller is a simple read endpoint with no redundant auto-prefetch.
 
-## Comparison vs. GPU / NVL72
-
-| Metric | This SoC | 1× H100 80GB | NVL72 (rack) |
-|---|---|---|---|
-| Throughput (70B, tok/s) | ~45 | ~20 | ~1440 (aggregate) |
-| Power (W) | ~180 | ~700 (+host) | ~120,000 |
-| tok/s per W | ~0.25 | ~0.03 | ~0.012 |
-| Capacity fit (70B INT4) | yes (HBF) | tight (80 GB) | yes |
-| Best use | desktop local | server single | trillion-param |
-
-Efficiency comparison. NVL72 is over-provisioned for 70B; equivalent single-model throughput needs 1–2 GPUs at ~1–2 kW, vs ~180 W here.
-
 ## Risks and Future Work
 
 - HBF read latency (mitigate via prefetch + SRAM weight cache).
 - CVA6 weakness on auxiliary ops (mitigate via RVV; enhance core later).
 - INT4 quality (group quantization; validate perplexity).
 - MoE: dense-first now; routing/cache hooks reserved.
-- SystemC model and SKY130 RTL verification pending.
+- SystemC model and RTL verification pending.
 
 ## Conclusion
 
-By placing `matmul` in the RISC-V ISA and pairing it with a weight-streaming systolic array fed by HBF, we eliminate host/device data movement and runtime overhead, delivering ~45 tok/s Llama-70B inference at ~180 W on a desktop workstation—an order of magnitude better tok/s/W than discrete GPUs for this workload.
+By placing `matmul` in the RISC-V ISA and pairing it with a weight-streaming systolic array fed by HBF, we eliminate host/device data movement and runtime overhead, targeting efficient Llama-70B inference on a desktop workstation.
 
 ---
 

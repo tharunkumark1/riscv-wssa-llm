@@ -15,4 +15,4 @@
 - System: end-to-end Llama-8B layer (smoke)
 
 ## 4. Tools
-- Verilator (simulation), Yosys (synth sanity on SKY130)
+- Verilator (simulation), synthesis sanity on TSMC 5 nm
