@@ -2,8 +2,12 @@ digraph SocBlock {
   rankdir=LR;
   splines=ortho;
   compound=true;
+  newrank=true;
+  nodesep=0.6;
+  ranksep=1.2;
+  graph [fontname="Helvetica", fontsize=11];
   node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10];
-  edge [arrowhead=vee, arrowtail=vee, dir=both, arrowsize=0.8];
+  edge [arrowhead=vee, arrowtail=vee, dir=both, arrowsize=0.8, color="#546e7a"];
 
   subgraph cluster_master {
     label="Master Cluster (CPU + Accelerator)";
@@ -12,19 +16,14 @@ digraph SocBlock {
     color="#1565c0";
     fontsize=12;
     fontname="Helvetica-Bold";
+    margin=16;
 
-    cpu [label="RISC-V + WSSA\n(matmul ext)\n4x 32x32 attn + 1x 128x128 FFN\n(Linux runtime)", fillcolor="#bbdefb", width=2.4];
-    dma [label="Prefetch DMA Engine\n(config via fabric,\ndata via NoC)", fillcolor="#fff9c4", width=2.4];
-    fabric [label="Local Fabric", fillcolor="#e0e0e0", width=2.4, height=0.5];
-
-    {rank=same; cpu; dma;}
-    {rank=same; fabric;}
-
-    cpu -> fabric;
-    fabric -> dma [dir=both, arrowtail=vee, arrowhead=vee];
+    cpu [label="RISC-V + WSSA\n(matmul ext)\n4x 32x32 attn + 1x 128x128 FFN\n(Linux runtime)", fillcolor="#bbdefb", width=2.6, height=1.1];
   }
 
-  noc [label="NoC / AXI4\n(master-slave boundary)", fillcolor="#d1d1d1", width=1.6, height=2.2];
+  dma [label="Prefetch DMA Engine\n(master+slave)\n(descriptor-driven)", fillcolor="#fff9c4", width=2.6, height=0.9];
+
+  noc [label="NoC / AXI4\n(master-slave\nboundary)", fillcolor="#d1d1d1", width=1.6, height=3.4];
 
   subgraph cluster_slave {
     label="Slave Devices";
@@ -33,19 +32,21 @@ digraph SocBlock {
     color="#ef6c00";
     fontsize=12;
     fontname="Helvetica-Bold";
+    margin=16;
 
-    sram [label="SRAM 8 MB\n(prefetch / acts)", fillcolor="#ffe0b2", width=2.2];
-    hbf [label="HBF Ctrl (UCIe)\n1x Sandisk Gen1\n512 GB, 1.6 TB/s", fillcolor="#ffe0b2", width=2.2];
-    hbm [label="HBM4 Ctrl\n4 stacks ~192 GB", fillcolor="#ffe0b2", width=2.2];
+    sram [label="SRAM 64 MB\n(prefetch / acts)", fillcolor="#ffe0b2", width=2.4, height=0.7];
+    hbf [label="HBF Ctrl (UCIe)\n512 GB, 1.6 TB/s", fillcolor="#ffe0b2", width=2.4, height=0.7];
+    hbm [label="HBM4 Ctrl\n4 stacks ~192 GB", fillcolor="#ffe0b2", width=2.4, height=0.7];
 
-    {rank=same; sram;}
-    {rank=same; hbf;}
-    {rank=same; hbm;}
+    {rank=same; sram; hbf; hbm;}
   }
 
-  fabric -> noc [ltail=cluster_master, dir=both, arrowtail=vee, arrowhead=vee];
-  dma -> noc [dir=both, arrowtail=vee, arrowhead=vee];
-  noc -> sram [dir=both, arrowtail=vee, arrowhead=vee];
-  noc -> hbf [dir=both, arrowtail=vee, arrowhead=vee];
-  noc -> hbm [dir=both, arrowtail=vee, arrowhead=vee];
+  {rank=same; cpu; dma;}
+
+  cpu -> noc;
+  dma -> noc;
+  dma -> noc;
+  noc -> sram;
+  noc -> hbf;
+  noc -> hbm;
 }
