@@ -41,3 +41,7 @@ docs/*.pdf
 *.synctex.gz
 *.log
 *.toc
+
+# test binaries
+sw/tests/matmul/test_host
+sw/tests/matmul/*.elf
