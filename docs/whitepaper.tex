@@ -241,8 +241,8 @@ Spike is recommended for compiler validation. Toolchain gap: LLVM 18 not install
 (clang 13 available for early bring-up); no qemu-riscv64 binary.
 
 \section{Risks and Future Work}
+{\footnotesize
 \begin{longtable}{@{}p{1.8cm}p{5.4cm}p{5.4cm}@{}}
-\footnotesize
 \toprule
 Status & Risk / Future Work & Mitigation / Notes \\
 \midrule
@@ -263,6 +263,7 @@ Open & Matmul ext encoding (CSR vs register) not finalized & CSR-backed recommen
 Open & Single-cluster SMP only; no multi-socket & Future work \\
 \bottomrule
 \end{longtable}
+}
 
 \section{Conclusion}
 By placing \texttt{matmul} in the RISC-V ISA and pairing it with a weight-streaming
